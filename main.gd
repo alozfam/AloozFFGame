@@ -21,15 +21,33 @@ func _ready():
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	add_child(sun)
+	var sky = Sky.new()
+	sky.sky_material = ProceduralSkyMaterial.new()
+	var env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.6, 0.7)
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.7, 0.8, 0.9)
+	env.fog_density = 0.008
+	var world = WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
 	make_box(Vector3(0, -0.5, 0), Vector3(60, 1, 60), Color(0.35, 0.55, 0.3))
 	for side in [-30.0, 30.0]:
 		make_box(Vector3(side, 1.5, 0), Vector3(1, 3, 60), Color.DIM_GRAY)
 		make_box(Vector3(0, 1.5, side), Vector3(60, 3, 1), Color.DIM_GRAY)
 	for p in [Vector3(-8, 1, -6), Vector3(9, 1, -12), Vector3(14, 1, 8), Vector3(-15, 1, 10), Vector3(3, 1, -20)]:
-		make_box(p, Vector3(4, 2, 2), Color(0.6, 0.45, 0.3))
+		make_house(p)
+	for i in 30:
+		var a = i * TAU / 30.0
+		make_tree(Vector3(cos(a), 0, sin(a)) * (23.0 + (i % 3) * 2.0))
 	for p in [Vector3(0, 1, -12), Vector3(-12, 1, -15), Vector3(16, 1, -5), Vector3(-18, 1, 0), Vector3(10, 1, 18)]:
 		var target = make_box(p, Vector3(1, 2, 1), Color.RED)
 		target.set_meta("hp", 3)
+		target.get_child(0).visible = false
+		make_human(target, Color(0.75, 0.15, 0.12))
 	make_player()
 	make_ui()
 
@@ -55,9 +73,7 @@ func make_box(pos: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 func make_player():
 	player = CharacterBody3D.new()
 	player.position = Vector3(0, 1, 5)
-	var mesh = MeshInstance3D.new()
-	mesh.mesh = CapsuleMesh.new()
-	player.add_child(mesh)
+	make_human(player, Color(0.15, 0.3, 0.6))
 	var col = CollisionShape3D.new()
 	col.shape = CapsuleShape3D.new()
 	player.add_child(col)
@@ -143,3 +159,46 @@ func shoot():
 		if hp == 0:
 			kills += 1
 			hit.collider.queue_free()
+
+func part(parent: Node3D, mesh: PrimitiveMesh, pos: Vector3, color: Color):
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mesh.material = mat
+	var node = MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = pos
+	parent.add_child(node)
+
+func block(size: Vector3) -> BoxMesh:
+	var mesh = BoxMesh.new()
+	mesh.size = size
+	return mesh
+
+func make_human(parent: Node3D, shirt: Color):
+	var skin = Color(0.85, 0.65, 0.5)
+	var head = SphereMesh.new()
+	head.radius = 0.22
+	head.height = 0.44
+	part(parent, head, Vector3(0, 0.72, 0), skin)
+	part(parent, block(Vector3(0.55, 0.7, 0.3)), Vector3(0, 0.15, 0), shirt)
+	for x in [-0.15, 0.15]:
+		part(parent, block(Vector3(0.22, 0.8, 0.24)), Vector3(x, -0.6, 0), Color(0.2, 0.2, 0.22))
+	for x in [-0.38, 0.38]:
+		part(parent, block(Vector3(0.16, 0.65, 0.18)), Vector3(x, 0.15, 0), shirt)
+	part(parent, block(Vector3(0.1, 0.16, 0.9)), Vector3(0.38, 0.0, -0.4), Color(0.08, 0.08, 0.08))
+
+func make_house(pos: Vector3):
+	make_box(pos + Vector3(0, 0.5, 0), Vector3(5, 3, 4), Color(0.85, 0.75, 0.6))
+	var roof = PrismMesh.new()
+	roof.size = Vector3(5.6, 1.6, 4.6)
+	part(self, roof, pos + Vector3(0, 2.8, 0), Color(0.65, 0.25, 0.2))
+	part(self, block(Vector3(1, 1.8, 0.1)), pos + Vector3(0, -0.1, 2.03), Color(0.35, 0.2, 0.1))
+
+func make_tree(pos: Vector3):
+	make_box(pos + Vector3(0, 1, 0), Vector3(0.5, 2, 0.5), Color(0.4, 0.28, 0.16))
+	var leaves = CylinderMesh.new()
+	leaves.top_radius = 0.0
+	leaves.bottom_radius = 1.6
+	leaves.height = 3.0
+	leaves.radial_segments = 8
+	part(self, leaves, pos + Vector3(0, 3.2, 0), Color(0.15, 0.4, 0.18))
